@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { Icon } from "./ui";
 import { StatusBar, Toolbar, TopBar, ViewControls, type SaveStatus } from "./Chrome";
 import CostPanel from "./CostPanel";
 import { ProjectModal, ThemePanel, WalkHud } from "./Panels";
@@ -48,6 +49,19 @@ export default function App({ initialProjects }: { initialProjects: ProjectSumma
   const [themeOpen, setThemeOpen] = useState(false);
   const [projectOpen, setProjectOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Buka lembar properti (bottom sheet) di layar kecil. */
+  const [sheetOpen, setSheetOpen] = useState(false);
+  /** Benar saat lebar layar < md (768px): panel properti menjadi sheet,
+   *  bilah alat menjadi bilah bawah. */
+  const [isMobile, setIsMobile] = useState(false);
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const onChange = () => setIsMobile(mq.matches);
+    onChange();
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
   const [cursor, setCursor] = useState<Vec2 | null>(null);
   const [status, setStatus] = useState<SaveStatus>("loading");
   const [toast, setToast] = useState<string | null>(null);
@@ -90,6 +104,7 @@ export default function App({ initialProjects }: { initialProjects: ProjectSumma
     setLevel(1);
     setCutaway(false);
     setMode("edit");
+    setSheetOpen(false);
     setStatus("saved");
     try {
       localStorage.setItem("rancang3d.theme", JSON.stringify(p.settings?.theme ?? DEFAULT_THEME));
@@ -351,6 +366,10 @@ export default function App({ initialProjects }: { initialProjects: ProjectSumma
         void saveNow();
       } else if (e.key === "Escape") {
         if (!editorRef.current?.cancelDraft()) {
+          if (sheetOpen) {
+            setSheetOpen(false);
+            return;
+          }
           if (tool !== "select") setTool("select");
           else setSelectedId(null);
         }
@@ -371,7 +390,7 @@ export default function App({ initialProjects }: { initialProjects: ProjectSumma
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [mode, tool, selectedId, undo, redo, duplicateEl, deleteEl, rotateEl, saveNow]);
+  }, [mode, tool, selectedId, sheetOpen, undo, redo, duplicateEl, deleteEl, rotateEl, saveNow]);
 
   // ---------- Turunan ----------
 
@@ -383,6 +402,30 @@ export default function App({ initialProjects }: { initialProjects: ProjectSumma
   );
   const toolInfo = TOOLS.find((t) => t.id === tool);
   const walk = mode === "walk";
+
+  /** Elemen panel properti yang bisa ditampilkan di dua tempat:
+   *  bilah kanan (md+) dan lembar bawah (ponsel). */
+  const panelEl = (
+    <PropertiesPanel
+      selected={selected}
+      elements={elements}
+      tool={tool}
+      defaults={defaults}
+      onDefaults={(patch) => setDefaults((d) => ({ ...d, ...patch }))}
+      onResetDefaults={() => setDefaults(defaultToolDefaults())}
+      onUpdate={updateEl}
+      onDelete={deleteEl}
+      onDuplicate={duplicateEl}
+      onRotate={rotateEl}
+      onFocus={() => editorRef.current?.focusSelection()}
+      result={result}
+      project={project}
+      onOpenCost={() => {
+        setCostOpen(true);
+        setThemeOpen(false);
+      }}
+    />
+  );
 
   const changeTheme = (next: ThemeSettings) => {
     setTheme(next);
@@ -397,7 +440,7 @@ export default function App({ initialProjects }: { initialProjects: ProjectSumma
   return (
     <div
       style={vars as React.CSSProperties}
-      className="flex h-dvh w-full flex-col overflow-hidden bg-canvas text-ink"
+      className="flex h-screen h-dvh w-full flex-col overflow-hidden bg-canvas text-ink"
     >
       {!walk && (
         <TopBar
@@ -433,6 +476,7 @@ export default function App({ initialProjects }: { initialProjects: ProjectSumma
           }}
           onWalk={() => {
             setSelectedId(null);
+            setSheetOpen(false);
             setCostOpen(false);
             setThemeOpen(false);
             setMode("walk");
@@ -441,10 +485,10 @@ export default function App({ initialProjects }: { initialProjects: ProjectSumma
         />
       )}
 
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         {!walk && <Toolbar tool={tool} onTool={setTool} />}
 
-        <main className="relative min-w-0 flex-1">
+        <main className="order-2 relative min-w-0 flex-1 md:order-2">
           <Viewport
             elements={elements}
             selectedId={selectedId}
@@ -458,7 +502,10 @@ export default function App({ initialProjects }: { initialProjects: ProjectSumma
             mode={mode}
             person={person}
             editorRef={editorRef}
-            onSelect={setSelectedId}
+            onSelect={(id) => {
+              setSelectedId(id);
+              if (id && isMobile) setSheetOpen(true);
+            }}
             onPreview={preview}
             onCommit={commit}
             onCursor={setCursor}
@@ -510,27 +557,49 @@ export default function App({ initialProjects }: { initialProjects: ProjectSumma
         </main>
 
         {!walk && (
-          <PropertiesPanel
-            selected={selected}
-            elements={elements}
-            tool={tool}
-            defaults={defaults}
-            onDefaults={(patch) => setDefaults((d) => ({ ...d, ...patch }))}
-            onResetDefaults={() => setDefaults(defaultToolDefaults())}
-            onUpdate={updateEl}
-            onDelete={deleteEl}
-            onDuplicate={duplicateEl}
-            onRotate={rotateEl}
-            onFocus={() => editorRef.current?.focusSelection()}
-            result={result}
-            project={project}
-            onOpenCost={() => {
-              setCostOpen(true);
-              setThemeOpen(false);
-            }}
-          />
+          <div className="hidden w-72 shrink-0 md:block md:order-3">{panelEl}</div>
         )}
       </div>
+
+      {!walk && (
+        <>
+          {/* Tombol buka panel properti (lembar bawah) di ponsel. */}
+          <button
+            type="button"
+            onClick={() => setSheetOpen(true)}
+            aria-label="Buka panel properti"
+            title="Panel properti"
+            className={`fixed bottom-28 right-3 z-20 flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface shadow-lg transition-colors md:hidden ${selected ? "text-accent-strong" : "text-muted"}`}
+          >
+            <Icon name={selected ? "Pencil" : "Info"} className="h-5 w-5" />
+          </button>
+          {/* Lembar properti di ponsel: latar + pegangan + tombol tutup. */}
+          {sheetOpen && (
+            <>
+              <div
+                className="fixed inset-0 z-30 bg-black/40 md:hidden"
+                onClick={() => setSheetOpen(false)}
+              />
+              <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex max-h-[85vh] max-h-[85dvh] flex-col md:hidden">
+                <div className="pointer-events-auto flex items-center justify-between px-4 pb-1 pt-2">
+                  <span className="mx-auto h-1 w-10 rounded-full bg-line" />
+                  <button
+                    type="button"
+                    onClick={() => setSheetOpen(false)}
+                    aria-label="Tutup panel properti"
+                    className="rounded p-1 text-muted hover:bg-accent-soft hover:text-ink"
+                  >
+                    <Icon name="X" className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="pointer-events-auto min-h-0 flex-1 overflow-hidden rounded-t-2xl border-x border-b border-line bg-surface shadow-2xl">
+                  {panelEl}
+                </div>
+              </div>
+            </>
+          )}
+        </>
+      )}
 
       {!walk && (
         <StatusBar

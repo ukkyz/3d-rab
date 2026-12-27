@@ -66,8 +66,10 @@ export function TopBar({
     ) : null;
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-3">
-      <div className="flex items-center gap-2">
+    <header className="flex w-full shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-3 sm:h-14 sm:flex-nowrap">
+      {/* Baris 1 di ponsel: logo + nama proyek; baris 2: tombol aksi (ml-auto).
+          Di sm+ kembali ke satu baris seperti semula. */}
+      <div className="flex w-full items-center gap-2 sm:w-auto">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-onaccent shadow-sm">
           <Icon name="Building2" className="h-5 w-5" />
         </div>
@@ -75,26 +77,26 @@ export function TopBar({
           <div className="text-sm font-bold leading-tight">Rancang3D</div>
           <div className="text-[11px] leading-tight text-muted">Desain bangunan & biaya</div>
         </div>
+        <div className="mx-1 hidden h-7 w-px bg-line sm:block" />
+        <input
+          value={name}
+          onChange={(e) => onName(e.target.value)}
+          aria-label="Nama proyek"
+          className="w-full rounded-lg border border-line bg-surface2 px-2 py-1 text-sm font-medium outline-none focus:border-accent sm:w-52"
+        />
+        <select
+          value={type}
+          onChange={(e) => onType(e.target.value as BuildingType)}
+          aria-label="Jenis bangunan"
+          className="hidden rounded-lg border border-line bg-surface2 px-2 py-1 text-sm outline-none focus:border-accent md:block"
+        >
+          {BUILDING_TYPES.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
       </div>
-      <div className="mx-1 hidden h-7 w-px bg-line sm:block" />
-      <input
-        value={name}
-        onChange={(e) => onName(e.target.value)}
-        aria-label="Nama proyek"
-        className="w-36 rounded-lg border border-line bg-surface2 px-2 py-1 text-sm font-medium outline-none focus:border-accent sm:w-52"
-      />
-      <select
-        value={type}
-        onChange={(e) => onType(e.target.value as BuildingType)}
-        aria-label="Jenis bangunan"
-        className="hidden rounded-lg border border-line bg-surface2 px-2 py-1 text-sm outline-none focus:border-accent md:block"
-      >
-        {BUILDING_TYPES.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.name}
-          </option>
-        ))}
-      </select>
       <div className="hidden lg:block">{statusEl}</div>
 
       <div className="ml-auto flex items-center gap-1.5">
@@ -169,16 +171,18 @@ const TOOL_GROUPS = TOOLS.reduce<{ group: string; items: typeof TOOLS }[]>((acc,
 
 export function Toolbar({ tool, onTool }: { tool: ToolId; onTool(t: ToolId): void }) {
   return (
-    <nav className="flex w-16 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-line bg-surface py-2">
+    <nav className="order-3 flex w-full shrink-0 flex-row items-center gap-1 overflow-x-auto border-t border-line bg-surface py-2 md:order-1 md:w-16 md:flex-col md:items-center md:justify-center md:overflow-y-auto md:border-t-0 md:border-r">
       {TOOL_GROUPS.flatMap((g, gi) =>
         g.items.map((t, i) => (
           <Fragment key={t.id}>
-            {gi > 0 && i === 0 && <div className="my-0.5 h-px w-8 bg-line" />}
+            {gi > 0 && i === 0 && (
+              <div className="my-0 h-6 w-px shrink-0 bg-line md:my-0.5 md:h-px md:w-8" />
+            )}
             <button
               type="button"
               title={`${t.label} — ${t.hint}`}
               onClick={() => onTool(t.id)}
-              className={`flex w-14 flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-medium leading-tight transition-colors ${tool === t.id ? "bg-accent text-onaccent shadow-sm" : "text-muted hover:bg-accent-soft hover:text-ink"}`}
+              className={`flex min-w-[52px] flex-1 flex-col items-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-medium leading-tight transition-colors md:min-w-0 md:w-14 md:flex-none ${tool === t.id ? "bg-accent text-onaccent shadow-sm" : "text-muted hover:bg-accent-soft hover:text-ink"}`}
             >
               <Icon name={t.icon} className="h-4 w-4" />
               <span>{t.label}</span>

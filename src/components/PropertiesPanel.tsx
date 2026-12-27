@@ -200,7 +200,7 @@ export default function PropertiesPanel(p: Props) {
   };
 
   return (
-    <aside className="flex w-72 shrink-0 flex-col border-l border-line bg-surface">
+    <aside className="flex w-full shrink-0 flex-col border-l-0 border-line bg-surface md:w-72 md:border-l">
       <div className="flex items-center gap-2 border-b border-line px-3 py-2.5">
         <Icon name={selected ? "Pencil" : tool !== "select" ? toolInfo?.icon ?? "Box" : "Info"} className="h-4 w-4 text-accent-strong" />
         <h2 className="text-sm font-semibold">
